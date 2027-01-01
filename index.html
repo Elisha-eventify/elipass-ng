@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Elipass NG - Event Tickets</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://js.paystack.co/v1/inline.js"></script>
 <style>
 body{font-family:Arial,sans-serif;margin:0;background:#f6f7fb;color:#111}
 header{background:#111827;color:#fff;padding:20px}
@@ -71,15 +72,22 @@ async function createEvent(){
   if(!error) loadEvents();
 }
 
-async function buyTicket(eventId,price){
-  const name=prompt('Your full name'); if(!name)return;
-  const phone=prompt('Your phone number'); if(!phone)return;
-  const code='ELI-'+Math.random().toString(36).slice(2,8).toUpperCase();
-  const {error}=await supabaseClient.from('orders').insert({
-    event_id:eventId,buyer_name:name,buyer_phone:phone,
-    amount:price,ticket_code:code,paid:false
+async function buyTicket(id, amount){
+  const email = prompt('Enter your email for ticket:');
+  if(!email) return;
+  const handler = PaystackPop.setup({
+    key: 'pk_test_5ba0628802557a3b71282e2cbc5654ba3d9bc23e',
+    email: email,
+    amount: amount * 100,
+    currency: 'NGN',
+    ref: 'ELIPASS_' + Date.now(),
+    callback: async function(response){
+      const { error } = await supabaseClient.from('tickets').insert([{event_id:id, email:email, paid:true, reference:response.reference}]);
+      alert(error ? error.message : 'Payment successful! Ticket saved. Ref: ' + response.reference);
+    },
+    onClose: function(){ alert('Payment cancelled'); }
   });
-  alert(error?('Error: '+error.message):('Ticket reserved! Your ticket code: '+code));
+  handler.openIframe();
 }
 loadEvents();
 </script>
